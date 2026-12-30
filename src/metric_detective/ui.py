@@ -34,8 +34,10 @@ def page(title,icon,subtitle=""):
     st.set_page_config(page_title=title+" | Metric Detective",page_icon=icon,layout="wide")
     st.markdown("""<style>
 :root { --md-ink: #172b4d; --md-muted: #526783; --md-line: #dbe5f0; --md-accent: #2563eb; }
+[data-testid="stAppViewContainer"] {background: radial-gradient(ellipse at 91% 5%,#cdeefe 0%,transparent 44%),radial-gradient(ellipse at 18% 47%,#e9ddff 0%,transparent 44%),radial-gradient(ellipse at 80% 90%,#c8f3e9 0%,transparent 40%),linear-gradient(135deg,#f0f5ff,#f5f0ff 55%,#edfcf9); background-attachment:fixed;}
+[data-testid="stHeader"] {background:rgba(237,246,255,.85);}
 [data-testid="stAppViewContainer"] .block-container {padding-top: 2rem; padding-bottom: 3rem; max-width: 1440px;}
-[data-testid="stSidebar"] {background: linear-gradient(170deg,#eaf2ff 0%,#f5f8ff 57%,#edf9f7 100%); border-right: 1px solid #d8e3f5;}
+[data-testid="stSidebar"] {background: linear-gradient(170deg,#dbeafe 0%,#eae5fb 57%,#d9f7ee 100%); border-right: 1px solid #d8e3f5;}
 [data-testid="stSidebarNav"] a, [data-testid="stPageLink"] a {border-radius: 10px; margin: 3px 6px; padding: .4rem .65rem;}
 [data-testid="stSidebarNav"] a:hover, [data-testid="stPageLink"] a:hover {background: #dce9ff;}
 [data-testid="stSidebarNav"] a[aria-current="page"], [data-testid="stPageLink"] a[aria-current="page"] {background: #dbeafe; color:#1d4ed8; font-weight:700;}
@@ -47,10 +49,10 @@ def page(title,icon,subtitle=""):
 [data-testid="stMetricLabel"] {color:var(--md-muted); font-weight: 650;}
 [data-testid="stMetricValue"] {font-size: clamp(1.35rem, 2.4vw, 2.05rem);}
 [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {border-radius: 10px; font-weight: 650;}
-[data-testid="stExpander"] details {border-color:var(--md-line); border-radius:12px;}
+[data-testid="stExpander"] details {border-color:var(--md-line); border-radius:12px; background:rgba(255,255,255,.7);}
 [data-testid="stAlert"] {border-radius: 12px;}
 [data-testid="stDataFrame"] {border-radius:12px; overflow:hidden;}
-[data-testid="stVerticalBlockBorderWrapper"] {border-color:var(--md-line); border-radius:16px;}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color:var(--md-line); border-radius:16px; background:rgba(255,255,255,.7);}
 .md-hero {position: relative; overflow: hidden; padding: 1.65rem 1.8rem; margin-bottom: .35rem; border-radius: 19px; background: linear-gradient(118deg,#14284b 0%,#1f4f96 60%,#087e8b 100%); color:#fff;}
 .md-hero:after {content:"";pointer-events:none;position:absolute;right:-60px;top:-130px;width:340px;height:340px;border:1px solid rgba(255,255,255,.17);border-radius:50%;box-shadow:0 0 0 25px rgba(255,255,255,.05),0 0 0 55px rgba(255,255,255,.03);}
 .md-hero .eyebrow {font-size:.72rem; letter-spacing:.17em; font-weight:700; color:#b9e9ff; text-transform: uppercase;}

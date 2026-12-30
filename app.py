@@ -43,16 +43,34 @@ with l, st.container(border=True):
     ts=trend(ds,scope)
     if not ts.empty:
         fig=px.line(ts,x="date",y="revenue",markers=True,labels={"revenue":"Net sales (INR)","date":"Date"},color_discrete_sequence=[PALETTE[0]])
-        fig.update_traces(line=dict(width=3),marker=dict(size=7),fill="tozeroy",fillcolor="rgba(37,99,235,.09)")
+        fig.update_traces(line=dict(width=3),marker=dict(size=7),fill="tozeroy",fillcolor="rgba(37,99,235,.09)",hovertemplate="%{x|%d %b %Y}<br>Net sales: ₹%{y:,.2f}<extra></extra>")
+        fig.update_yaxes(tickprefix="₹",tickformat=",.0f")
         st.plotly_chart(chart(fig),width="stretch")
+        st.caption("Hover over a point for exact sales. Only recorded dates are shown.")
     else: st.info("No sales in this selection.")
 with r, st.container(border=True):
     st.subheader("Revenue by product")
     contrib=product_contribution(ds,scope)
     if not contrib.empty:
-        fig=px.bar(contrib,x="revenue",y="product_name",color="product_name",hover_data=["region","gross_profit","product_id"],orientation="h",color_discrete_sequence=PALETTE,labels={"revenue":"Net sales (INR)","product_name":"Product"})
-        fig.update_layout(showlegend=False)
-        st.plotly_chart(chart(fig),width="stretch")
+        # Do not combine similarly named variants or silently sum incomplete revenue.
+        grouped=contrib.groupby(["product_id","product_name"],as_index=False).agg(revenue=("revenue",lambda values: values.sum() if values.notna().all() else float("nan")))
+        catalog=ds.catalog.set_index("product_id").to_dict("index")
+        def product_label(row):
+            prod=catalog.get(row["product_id"],{})
+            details=" ".join(str(prod.get(k,"") or "") for k in ("pack_size","unit","variant")).strip()
+            return f"{row['product_name']} {details} ({row['product_id']})".replace("  "," ").strip()
+        grouped["label"]=grouped.apply(product_label,axis=1)
+        known=grouped.dropna(subset=["revenue"]).sort_values("revenue",ascending=False).head(10)
+        if not known.empty:
+            known=known.sort_values("revenue")
+            fig=px.bar(known,x="revenue",y="label",color="label",orientation="h",color_discrete_sequence=PALETTE,labels={"revenue":"Net sales","label":""})
+            fig.update_traces(texttemplate="₹%{x:,.0f}",textposition="auto",hovertemplate="%{y}<br>Net sales: ₹%{x:,.2f}<extra></extra>")
+            fig.update_layout(showlegend=False)
+            fig.update_xaxes(tickprefix="₹",tickformat=",.0f")
+            st.plotly_chart(chart(fig,max(320,40*len(known)+80)),width="stretch")
+            st.caption("Top 10 product variants by known net revenue. Hover for exact amounts.")
+        else:st.info("Revenue is unknown for all products in this selection.")
+        if grouped["revenue"].isna().any():st.caption("Products with incomplete price coverage are excluded from this chart.")
     else:st.info("No product contributions.")
 section("03","Inventory health & restocking","Know what needs replenishment and what is sitting unsold.")
 st.caption("60-day observed stock history · lead time from comparable quotes · 7-day review · 2-unit safety stock when demand exists. Recommendations are conditional.")
@@ -60,11 +78,20 @@ inv=df(stock)
 if not inv.empty:
     c1,c2=st.columns([1,2])
     with c1, st.container(border=True):
-        fig=px.bar(inv,x="product_id",y="on_hand",color="status",hover_data=["product_name","days_cover"],color_discrete_map=STATUS_COLORS,color_discrete_sequence=PALETTE,labels={"on_hand":"Stock on hand","product_id":"Product"})
-        st.plotly_chart(chart(fig,350),width="stretch")
+        st.subheader("Stock status")
+        status_counts=inv.groupby("status",as_index=False).size().rename(columns={"size":"items"})
+        labels={"healthy":"Healthy","out of stock":"Out of stock","low stock":"Low stock","dead stock":"Dead stock","slow moving":"Slow moving","unknown":"Unknown"}
+        status_counts["label"]=status_counts["status"].map(labels).fillna(status_counts["status"])
+        color_map={labels.get(k,k):v for k,v in STATUS_COLORS.items()}
+        fig=px.bar(status_counts,x="items",y="label",color="label",orientation="h",color_discrete_map=color_map,labels={"items":"Product-location count","label":""})
+        fig.update_traces(texttemplate="%{x:.0f}",textposition="auto",hovertemplate="%{y}: %{x} product locations<extra></extra>")
+        fig.update_layout(showlegend=False)
+        fig.update_xaxes(dtick=1)
+        st.plotly_chart(chart(fig,320),width="stretch")
+        st.caption("Red = out of stock, amber = low stock, purple = dead stock, teal = healthy.")
     with c2, st.container(border=True):
         st.caption("Inventory recommendations by item")
-        st.dataframe(inv[["product_id","product_name","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch")
+        st.dataframe(inv[["product_id","product_name","region","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch",column_config={"product_id":"ID","product_name":"Product","region":"Region","on_hand":"In stock","status":"Status","daily_velocity":st.column_config.NumberColumn("Daily sales rate",format="%.2f"),"days_cover":st.column_config.NumberColumn("Days of stock",format="%.1f"),"order_qty":"Suggested order","inventory_cost":st.column_config.NumberColumn("Value in stock",format="₹%.2f")})
 else:st.info("No stock history for this selection.")
 section("04","Supplier economics","Compare like-for-like quotes by landed unit cost and projected margin.")
 flat=[{"product_id":r["product_id"],"region":r["region"],"quantity":r["quote_quantity"],"supplier":o["supplier"],"landed_unit_cost":o["landed_unit_cost"],"projected_margin_pct":o["projected_margin_pct"],"preferred":o["supplier"]==r["best_supplier"],"source":o["source"]} for r in quotes for o in r["offers"]]

@@ -9,6 +9,8 @@ An evidence-grounded Streamlit application for investigating the sales, profitab
 
 ![Metric Detective dashboard in Demo Mode with synthetic data](docs/dashboard-preview.png)
 
+![Sales trend and product variant chart using synthetic data](docs/sales-charts-preview.png)
+
 ## Quick start (no API key or hosting required)
 
 Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Git.
