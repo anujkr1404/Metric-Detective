@@ -69,7 +69,7 @@ def inventory_status(ds,scope,lookback=60,review_days=None,safety_stock=2):
         # Quote-specific lead/MOQ is optional. Use the latest comparable local quotes.
         offers=[r for r in source if r["record_type"]=="supplier_quote" and r["product_id"]==pid
                 and r["region"] in (region,"") and r["event_date"]<=scope.end and r["quote_date"]<=scope.end
-                and r["currency"]=="INR" and r["lead_time_days"] is not None]
+                and r["currency"]=="INR" and r["lead_time_days"] is not None and (scope.end-r["quote_date"]).days<=30]
         lead=None; moq=None; qty=None; expected=None; selected=None
         if offers:
             # Use a known landed-cost offer at its exact quantity; otherwise fastest disclosed lead only.

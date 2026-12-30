@@ -5,7 +5,7 @@ import plotly.express as px
 from metric_detective.ui import page,set_dataset,SAMPLE,filters,df,safe_display,section,chart,PALETTE,STATUS_COLORS
 from metric_detective.analytics.sales import sales_summary,compare_periods,trend,product_contribution
 from metric_detective.analytics.inventory import inventory_status
-from metric_detective.analytics.procurement import compare_quotes
+from metric_detective.analytics.procurement import compare_quotes,purchase_plan
 from metric_detective.reporting import money
 from metric_detective.providers.client import ModelClient,ProviderError
 from metric_detective.workflow import investigate
@@ -97,20 +97,30 @@ if not inv.empty:
         st.dataframe(inv[["product_id","product_name","region","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch",column_config={"product_id":"ID","product_name":"Product","region":"Region","on_hand":"In stock","status":"Status","daily_velocity":st.column_config.NumberColumn("Daily sales rate",format="%.2f"),"days_cover":st.column_config.NumberColumn("Days of stock",format="%.1f"),"order_qty":"Suggested order","inventory_cost":st.column_config.NumberColumn("Value in stock",format="₹%.2f")})
 else:st.info("No stock history for this selection.")
 section("04","Supplier economics","Compare like-for-like quotes by landed unit cost and projected margin.")
-st.caption("Preferred means the uniquely lowest landed unit cost for the same product, region and quoted quantity. Reorder quantities may differ; request a fresh quote before buying.")
-flat=[{"product_id":r["product_id"],"region":r["region"],"quantity":r["quote_quantity"],"supplier":o["supplier"],"landed_unit_cost":o["landed_unit_cost"],"projected_margin_pct":o["projected_margin_pct"],"preferred":o["supplier"]==r["best_supplier"],"source":o["source"]} for r in quotes for o in r["offers"]]
+st.caption("Preferred means the uniquely lowest landed unit cost among recent complete quotes for the same product, region and quoted quantity. Quotes older than 30 days relative to the selected end date require reconfirmation.")
+flat=[{"product_id":r["product_id"],"region":r["region"],"quantity":r["quote_quantity"],"supplier":o["supplier"],"landed_unit_cost":o["landed_unit_cost"],"projected_margin_pct":o["projected_margin_pct"],"preferred":o["supplier"]==r["best_supplier"],"quote_date":o["quote_date"],"quote_age_days":o["quote_age_days"],"quote_status":o["quote_status"],"source":o["source"]} for r in quotes for o in r["offers"]]
 if flat:
     with st.container(border=True):
         st.dataframe(df(flat),hide_index=True,width="stretch",column_config={"preferred":st.column_config.CheckboxColumn("Preferred"),"landed_unit_cost":st.column_config.NumberColumn("Landed unit cost",format="₹%.2f"),"projected_margin_pct":st.column_config.NumberColumn("Projected margin (%)",format="%.1f%%")})
 else:st.info("No comparable supplier quote data.")
+with st.container(border=True):
+    st.subheader("Consolidated purchase recommendations")
+    st.caption("An estimated order cost is shown only when a current comparable quote matches the exact recommended quantity. No quote scaling or actual purchasing.")
+    plans=purchase_plan(ds,scope,stock,quotes)
+    if plans:
+        frame=df(plans).drop(columns=["evidence_ids"])
+        st.dataframe(frame,hide_index=True,width="stretch",column_config={"product_id":"ID","product_name":"Product","purchase_cycle_days":"Cycle days","stock_on_hand":"Stock","status":"Stock status","suggested_quantity":"Suggested order","preferred_supplier":"Preferred supplier","estimated_landed_cost":st.column_config.NumberColumn("Estimated total landed cost",format="₹%.2f"),"quote_date":"Quote date","next_step":"Next step"})
+    else:st.success("No positive purchase quantity identified for this selection.")
 section("05","Ask the business analyst","Investigate the numbers using the five-agent workflow when a model is connected.")
+prompts=["Why did revenue fall and what should I reorder, from which supplier?","How much revenue did we make?","Which products are dead stock?","Which supplier improves gross margin?"]
+choice=st.selectbox("Try an example question",[""]+prompts)
+question=st.text_area("Your question",value=choice,max_chars=1500,placeholder="Ask about your sales, inventory, or suppliers…")
 if not verified:
-    st.warning("Live AI is disabled. Configure a model and API key in .env, restart Streamlit, then verify the model connection in the sidebar. No agent execution is simulated.")
-    st.code("cp .env.example .env\n# Edit provider, model, matching API key and endpoint if required\nuv run streamlit run app.py",language="bash")
+    st.warning("Live AI is disabled. You can preview example questions, but no agents run until a model connection is verified.")
+    st.button("Run live investigation",type="primary",disabled=True)
+    with st.expander("How to enable Live Agent Mode"):
+        st.code("cp .env.example .env\n# Edit provider, model, matching API key and endpoint if required\nuv run streamlit run app.py",language="bash")
 else:
-    prompts=["Why did revenue fall and what should I reorder, from which supplier?","How much revenue did we make?","Which products are dead stock?","Which supplier improves gross margin?"]
-    choice=st.selectbox("Try an example question",[""]+prompts)
-    question=st.text_area("Your question",value=choice,max_chars=1500)
     if st.button("Run live investigation",type="primary",disabled=not question.strip()):
         try:
             with st.spinner("Executing bounded agent graph…"):
@@ -127,6 +137,8 @@ else:
 report=st.session_state.get("investigation")
 if report and report["dataset_version"]==ds.version:
     st.subheader("Latest live investigation")
+    if report.get("requested_scope",report["scope"])!=scope.json():
+        st.warning("Previous investigation used different filters. Its original results are shown for reference; rerun for current filters.")
     st.caption(f"Status: {report['status']} · dataset {report['dataset_version']} · scope {report['scope']}")
     safe_display(report["answer"])
     for res in report["results"]:

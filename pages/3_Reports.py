@@ -12,6 +12,8 @@ with tab1:
     safe_display(default)
 with tab2:
     if report and report["dataset_version"]==ds.version:
+        if report.get("requested_scope",report["scope"])!=scope.json():
+            st.warning("Previous investigation used different filters. Rerun on Analytics for an updated report.")
         out=live_report(report)
         st.download_button("Download live report",out,file_name="metric-detective-investigation.md",mime="text/markdown")
         safe_display(out)

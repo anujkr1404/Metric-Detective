@@ -163,7 +163,7 @@ def investigate(ds,scope,question,settings,client,*,quality_required=True):
         try:
             p=model(agent,"select_tools",
                     "Question: "+question+"\nChoose necessary tools from "+str(allowed)+". Scope is fixed: "+json.dumps(state["scope"].json())+
-                    ". Select compare_periods for period changes; stock_status or reorder_plan for stock decisions; compare_landed_cost for procurement. No arbitrary calls.",
+                    ". Select compare_periods for period changes; stock_status or reorder_plan for stock decisions; compare_landed_cost for supplier comparisons; purchase_plan for reorder quantities with supplier/cost. No arbitrary calls.",
                     ToolPlan,lambda x:bool(x.tools) and set(x.tools)<=set(allowed) and len(x.tools)==len(set(x.tools)))
             selected=p.tools
         except ProviderError as exc:
@@ -224,7 +224,7 @@ def investigate(ds,scope,question,settings,client,*,quality_required=True):
     graph.add_edge("procurement","synthesis")
     graph.add_edge("synthesis",END)
     final=graph.compile().invoke({"question":question,"dataset_version":ds.version,"scope":scope,"results":[]},config={"recursion_limit":12})
-    return {"question":question,"dataset_version":ds.version,"scope":final["scope"].json(),"selected":final.get("selected",[]),
+    return {"question":question,"dataset_version":ds.version,"scope":final["scope"].json(),"requested_scope":scope.json(),"selected":final.get("selected",[]),
             "plan_rationale":final.get("plan_rationale",""),"status":final.get("status","failed"),"answer":final.get("answer",""),
             "results":[r.model_dump(mode="json") for r in final.get("results",[])],"trace":budget.trace,
             "usage":{"model_calls":budget.calls,"tool_calls":budget.tools,"input_tokens":budget.input_tokens,"output_tokens":budget.output_tokens,

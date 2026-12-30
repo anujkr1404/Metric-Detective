@@ -20,3 +20,9 @@ def test_purchase_frequency_updates_scope():
     assert not at.exception
     assert at.session_state["active_scope"].review_days==90
     assert any("longer than the 60-day" in w.value for w in at.warning)
+
+def test_demo_questions_visible_but_live_disabled():
+    at=AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py",default_timeout=25).run()
+    q=next(w for w in at.selectbox if w.label=="Try an example question")
+    assert "Which products are dead stock?" in q.options
+    assert next(b for b in at.button if b.label=="Run live investigation").disabled

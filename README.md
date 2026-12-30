@@ -1,19 +1,59 @@
 # Metric Detective
+
 **Autonomous Business Analyst · Agentic AI · Multi-Agent Systems · Generative AI**
 
-An evidence-grounded Streamlit application for investigating the sales, profitability, inventory and supplier economics of a small business. It combines deterministic SQL/Python tools with a five-agent LangGraph workflow, rather than asking an LLM to guess at financial numbers.
+Metric Detective turns structured retail sales, inventory, and supplier quote records into explainable business decisions. Unlike a general chatbot, it runs deterministic Python/DuckDB calculations, retrieves relevant source records, and optionally coordinates five specialized AI agents through LangGraph to explain the results.
 
-> **Portfolio demonstration:** The bundled data, retailer, products and supplier quotes are fictional. No real purchase, account, customer, stock write or continuous deployment is performed.
+> **Portfolio demo:** All bundled records are synthetic. No credentials, external retailer data, automatic purchasing, or public always-on service are required. The app is runnable locally with or without a model API key.
 
-## Dashboard preview
+## Contents
 
-![Metric Detective dashboard in Demo Mode with synthetic data](docs/dashboard-preview.png)
+- [Demo screenshots](#demo-screenshots)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Five agents and architecture](#five-agents-and-architecture)
+- [Data format](#data-format)
+- [Business calculations](#business-calculations)
+- [Live Agent Mode and providers](#live-agent-mode-and-providers)
+- [Testing and evaluation](#testing-and-evaluation)
+- [Repository structure and documentation](#repository-structure-and-documentation)
+- [Limitations](#limitations)
 
-![Sales trend and product variant chart using synthetic data](docs/sales-charts-preview.png)
+## Demo screenshots
 
-## Quick start (no API key or hosting required)
+Each screenshot below shows the actual local application using its bundled fictional CSV and **DEMO MODE**, without model API calls.
 
-Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Git.
+### 1. Analytics & AI Assistant
+
+![Dashboard with dataset upload, purchase frequency, filters and key business metrics](docs/dashboard-preview.png)
+
+The dashboard starts with date, category, product, region and purchasing-frequency controls. KPI cards show net sales, gross profit, gross margin, units sold and out-of-stock items for the selected filters.
+
+![Sales over time and product-variant net revenue charts](docs/sales-charts-preview.png)
+
+Sales charts display clearly labeled dates, rupee amounts and product variants. Hover over data points for exact values. Inventory health uses stock-status colors; the table gives current stock, daily sales rate, days of cover and suggested purchase quantity. Supplier economics compares exact quotes, flags missing or stale information and shows preferred suppliers. The consolidated purchase plan combines suggested quantity with an exact-size comparable quote only when available.
+
+At the bottom of the same page, **Ask the Business Analyst** contains example prompts and a question box. Run is disabled in Demo Mode and activates after model verification. Live results show real executed steps, source evidence and usage, rather than a simulated agent trace.
+
+### 2. Data Explorer
+
+![Data Explorer showing data health metrics and the raw CSV table](docs/data-explorer-preview.png)
+
+Inspect the uploaded source rows, product catalog, sales, stock movements and supplier quotes. Validation flags show errors and duplicates; a vendor can correct ambiguous product IDs or unrecognized column aliases within the current session. These are the data sources for the analytics.
+
+### 3. Reports
+
+![Reports page with deterministic download and latest investigation tabs](docs/reports-preview.png)
+
+Download the current selection's deterministic Markdown report: sales, margin, inventory, purchase and supplier findings, plus assumptions and evidence limitations. A separate tab shows a real live investigation when one has run, marked as historical if the selected filters have since changed.
+
+## Quick start
+
+### Prerequisites
+
+- Git and Python 3.12 (recommended).
+- [uv](https://docs.astral.sh/uv/) for reproducible dependency installation.
+- An API account is **optional**; Demo Mode needs neither API credentials nor internet access once dependencies are installed.
 
 ```bash
 git clone https://github.com/anujkr1404/Metric-Detective.git
@@ -22,77 +62,189 @@ uv sync --locked
 uv run streamlit run app.py
 ```
 
-Visit [http://localhost:8501](http://localhost:8501). The app loads the bundled synthetic CSV automatically; expand **Dataset controls** and use **Load sample data** to reset. It starts in **DEMO MODE** without credentials. All dashboard figures, reports and recommendations are computed locally. The AI question box is gated and no agent trace is invented.
+Open [http://localhost:8501](http://localhost:8501). The built-in synthetic CSV loads automatically. Expand **Dataset controls** and choose **Load sample data** to reset. To run again, use the last command from the project folder. Stop Streamlit with Ctrl+C in its terminal. If port 8501 is occupied, use `uv run streamlit run app.py --server.port 8502`.
 
-Choose **Purchase frequency** (daily through annually) on Analytics to calculate reorder quantities for your purchasing cycle. The report and live Inventory Agent use the same setting. Longer cycles extrapolate short historical demand and are clearly flagged.
+### Two operating modes
 
-### Unlock Live Agent Mode (optional)
+| Capability | Demo Mode (default) | Live Agent Mode |
+|---|---|---|
+| Sample or uploaded CSV, dashboard, data explorer | Yes | Yes |
+| Deterministic Python and SQL analytics / reports | Yes | Yes |
+| Five-agent planning, tool calling, generated analysis | No; not simulated | Yes, after verifying a model |
+| Provider API calls | Zero | Only on verification and user-initiated investigations |
+| Optional online supplier research | No | Explicitly enabled and requested |
+| Real purchases / automatic purchase orders | Never | Never |
+
+## How it works
+
+1. **Load data:** Use the built-in example or upload a single documented CSV.
+2. **Validate:** Canonicalize headers, resolve product variants, quarantine invalid rows and preserve audit identities.
+3. **Analyze:** Reconstruct inventory, calculate sales and margins, evaluate restock quantities, and compare supplier quotes.
+4. **Investigate:** With a verified model, ask questions in natural language. The orchestrator selects necessary specialists and approved tools.
+5. **Review:** Inspect supporting rows and deterministic numbers in Data Explorer, then export a report.
+
+```mermaid
+flowchart TD
+    CSV["One CSV: sales, inventory, returns, supplier quotes"] --> V["Validate, map headers, resolve products"]
+    V --> DB[("Session-local validated records and DuckDB")]
+    DB --> D["Deterministic charts and reports"]
+    DB --> K{"Verified model connection?"}
+    K -->|No| DM["Demo Mode: no agent or model calls"]
+    K -->|Yes and user asks| Q["Live Agent Mode"]
+    Q --> L["Bounded LangGraph agent workflow"]
+    L --> E["Evidence-grounded explanation and trace"]
+    D --> R["Reports and data explorer"]
+    E --> R
+```
+
+## Five agents and architecture
+
+| Agent | Responsibility | Approved tools |
+|---|---|---|
+| Orchestrator | Plans, chooses specialists, requests clarification, combines findings | Typed routing and final synthesis |
+| Data Quality | Interprets validation coverage for new datasets | inspect_schema |
+| Sales Analyst | Revenue, profit, trends and contributions | sales_summary, compare_periods, product_contribution |
+| Inventory Analyst | Stock, dead stock and demand-based restocking | stock_status, dead_stock, reorder_plan |
+| Market & Procurement | Supplier landed cost, recommended order plan, optional web research | compare_landed_cost, purchase_plan, public_search |
+
+```mermaid
+flowchart TD
+    U["User question + current filters"] --> Q{"Dataset quality agent needed?"}
+    Q -->|New dataset| DQ["Data Quality Agent"]
+    Q -->|Already validated| O["Orchestrator: typed routing"]
+    DQ --> O
+    O -->|Sales needed| S["Sales Analyst"]
+    O -->|Inventory needed| I["Inventory Analyst"]
+    O -->|Procurement only or clarification| J["Join / selected specialists"]
+    S --> J
+    I --> J
+    J -->|Procurement selected| P["Market & Procurement Agent"]
+    J -->|No procurement| F["Orchestrator: synthesize"]
+    P --> F
+    F --> R["Answer + evidence + actual tool trace"]
+```
+
+**Architecture:** Hierarchical orchestration with dynamic specialist routing, sequential validation, and parallel independent sales/inventory branches. Procurement joins after these branches. Simple requests invoke only necessary specialists. Each specialist returns a typed AgentResult containing status, findings, evidence references and limitations. The orchestrator cites those references rather than guessing financial results.
+
+**Retrieval:** Structured SQL-backed retrieval and grounded generation (RAG-style, not vector RAG). No vector database or embeddings are necessary because calculations work on exact, validated records. Python and SQL determine figures; the LLM plans and explains.
+
+### Technology stack
+
+| Component | Technology |
+|---|---|
+| Interface | Streamlit, Plotly, shared themed UI |
+| Data and calculations | Python, pandas, DuckDB parameterized SQL |
+| Agent state and routing | LangGraph, Pydantic typed contracts |
+| Models | Gemini, Anthropic, or HTTPS OpenAI-compatible endpoints via httpx |
+| Config | dotenv environment variables; secrets ignored by Git |
+| Tests and reproducibility | pytest, Streamlit AppTest, mocked HTTP/provider contracts, uv.lock, GitHub Actions |
+
+### Safety and reliability
+
+Tools are allowlisted and read-only; the language model never supplies arbitrary SQL, shell commands, or writes. A run has shared model-call/tool-call budgets, bounded retries and a timeout. Missing facts remain unknown, and invalid or incomplete evidence is visible. The app stores only session-local data and does not place purchase orders.
+
+## Data format
+
+`data/sample_data.csv` has 55 fictional records, five product variants, and sales, stock and supplier history. The application accepts a single UTF-8 CSV with a `record_type` field. Full field definitions and validation rules: [data dictionary](data/data_dictionary.md).
+
+| Record type | Main fields |
+|---|---|
+| inventory_snapshot | product, region, event_date, stock_on_hand, optional purchase cost |
+| sale | product, date, quantity, realized unit sale price, unit purchase cost |
+| stock_receipt | product, date, quantity, optional purchase cost |
+| return | product, date, quantity, original sale reference |
+| supplier_quote | product, supplier, exact quote quantity, quoted unit price, shipping, fees, source, quote date, optional MOQ and lead time |
+
+Every row needs a unique record ID and type, a date and identifying product details. Product identity distinguishes variants such as size/color. The source file captures dates and quantities, not a fabricated sales forecast. For example, a sale with a missing cost can preserve units while making gross profit unknown.
+
+Regenerate the example data if desired: `uv run python data/generate_sample.py`. Do not use confidential vendor/customer data with the demo or submit it to a model provider without permission.
+
+## Business calculations
+
+| Metric | Calculation / interpretation |
+|---|---|
+| Net units | Sales quantity minus linked returns |
+| Net revenue | Net units × actual realized transaction price, summed by record |
+| Gross profit / margin | Net revenue − cost of goods; margin = gross profit ÷ revenue × 100 |
+| Stock on hand | Last end-of-day snapshot + subsequent receipts + returns − sales |
+| Sales velocity | Observed sales ÷ days when the product was available |
+| Dead stock | Continually observed in stock with zero sales over the demand window |
+| Suggested purchase quantity | Round up max(0, daily velocity × (lead days + purchase-cycle days) + safety stock − stock on hand), adjusted to supplier MOQ if positive |
+| Landed cost | (Unit quote × exact quoted quantity + shipping + fees) ÷ quantity |
+| Preferred quote | Unique lowest landed unit cost among recent complete comparable quotes of the same product, location, currency and quantity |
+| Projected supplier margin | (Observed realized selling price − landed unit cost) ÷ observed selling price × 100 |
+
+Select a purchase cycle: daily, weekly (default), every two weeks, monthly (30 days), quarterly (90), half-yearly (180), or annually (365). The selected cycle is used by dashboard, reports and inventory/market agents. Long cycles extrapolate the shorter 60-day demand window; do not mistake them for a seasonal forecast.
+
+**Example:** A product sells 0.5 units/day, has 3 units in stock, 7-day supplier lead time, 2 units of safety stock, and MOQ 5. A weekly cycle suggests 6 units; a monthly cycle suggests 18 units. If a supplier quoted 10 units, its shipping and fees must not be scaled silently to 18. The consolidated plan requests a fresh quote instead.
+
+**Integrated synthetic scenario:** White paint runs out in March after earlier sales; primer remains unsold. The projected preferred supplier may have a higher listed price but lower landed cost: A quotes ₹780 × 10 + ₹100 shipping = ₹790/unit, while B quotes ₹750 × 10 + ₹500 shipping = ₹800/unit. Both figures are fictional and are not actual supplier offers.
+
+## Live Agent Mode and providers
+
+### Configure one provider
 
 ```bash
 cp .env.example .env
-# Open .env and fill ONE provider's credentials.
+# Windows PowerShell instead: Copy-Item .env.example .env
+# Edit .env, set the provider, model ID, and its matching key.
 uv run streamlit run app.py
 ```
 
-Verify model connection in the sidebar. This submits a minimal function-call health check without data, which may consume quota. Once verified, use a question in Analytics & AI Assistant. All investigators use the same model adapter. The provider must support tool/function calls and the selected model; merely supplying a key is not proof of compatibility.
-
-| Provider | LLM_PROVIDER | Model/key |
-|---|---|---|
-| Google Gemini | gemini | Set a supported Gemini model ID in LLM_MODEL, GOOGLE_API_KEY |
-| Anthropic Claude | anthropic | Set supported Claude model ID, ANTHROPIC_API_KEY |
-| OpenAI-compatible | openai-compatible | Set LLM_MODEL, OPENAI_COMPATIBLE_API_KEY, and trusted HTTPS LLM_BASE_URL (e.g. the provider's API root ending in /v1 where required) |
-
-The generic compatible adapter may work with OpenAI, DeepSeek, Kimi/Moonshot, NVIDIA NIM or OpenRouter if their particular endpoint and model implement the required function calls. Offline wire-contract tests exist for all three native/generic adapters; this release does not claim live compatibility or free-tier eligibility without a credentialed smoke test. Consult your provider's current pricing and quotas. **Never commit or share your API key.** Native providers use their official endpoints; generic endpoints must be explicitly configured.
-
-Optional public supplier research: set ENABLE_LIVE_SEARCH=true, SEARCH_PROVIDER=tavily, SEARCH_API_KEY to your authorized key; select one product and explicitly ask for online research. Search results are unverified leads with URLs/date, not comparable quotes. The default workflow uses only fictional local quotes. Network costs depend on your provider.
-
-## What it does
-
-| Page | Functionality |
+| Field | Required when using |
 |---|---|
-| Analytics & AI Assistant | Sample/upload, date/category/product/region filters, purchase-frequency selector, revenue trend, product contributions, stock health, reorder and supplier comparison, question box, real agent trace |
-| Data Explorer | Raw and normalized tables, searchable product catalog, canonical header mapping, ambiguity resolution, validation warnings and references |
-| Reports | Deterministic and live evidence reports; downloadable Markdown |
+| LLM_PROVIDER | gemini, anthropic, or openai-compatible |
+| LLM_MODEL | The exact model ID available in the provider account, supporting function calls |
+| GOOGLE_API_KEY | Gemini |
+| ANTHROPIC_API_KEY | Claude |
+| OPENAI_COMPATIBLE_API_KEY | OpenAI-compatible provider |
+| LLM_BASE_URL | OpenAI-compatible HTTPS API root, including version path if required; blank for native providers |
 
-**Five agents:** Orchestrator, Data Quality, Sales, Inventory, Market & Procurement. Validation is sequential, independent sales/inventory tasks can execute concurrently, procurement runs after their join, and the orchestrator synthesizes validated specialist results. Simple questions select just the appropriate specialist. The graph is bounded by shared call, tool, retry and timeout limits.
+For Gemini, obtain a key from [Google AI Studio](https://aistudio.google.com/); Claude from [Anthropic Console](https://console.anthropic.com/); or use a compatible endpoint/key from the provider of your choice. DeepSeek, Kimi, NVIDIA NIM, OpenAI and OpenRouter may work if their endpoint and model implement the required function-call contract. Check current provider docs for model availability, pricing and limits. Do not commit real keys.
 
-The model selects an allowlisted tool plan via native function calls, and the application executes the typed Python/DuckDB tools. Structured records and source row IDs ground generated interpretation (**SQL-backed retrieval / RAG-style**, not vector RAG). Deterministic results are authoritative; generated prose is labeled and never treated as numeric ground truth.
+Click **Verify model connection** in the sidebar. Verification issues a minimal function call with no dataset content; it may consume quota. After confirmation, scroll to **Ask the Business Analyst** and choose an example or type a question. Example: "Why did revenue fall and what should I reorder, from which supplier?"
 
-## Scenario to try
+Failed keys, unsupported models, or budget exhaustion are reported clearly; calculated analytics remain available. There is no automatic paid fallback. For optional online research, configure ENABLE_LIVE_SEARCH=true, SEARCH_PROVIDER=tavily and SEARCH_API_KEY; select one product and explicitly request web research. Search snippets are unverified leads rather than confirmed quotes. By default, no web search happens.
 
-The fictional retailer begins with five product variants. Popular white wall paint sells out in March; a primer remains continuously stocked but unsold. Compare equal-length recent vs prior periods, ask a question about revenue and restocking, examine the supplier quotes, verify the source rows, and download a report. Supplier A's paint has a higher listed unit quote than B but lower landed cost once delivery is included.
-
-## Testing
+## Testing and evaluation
 
 ```bash
 uv run pytest
 ```
 
-Tests are offline and never spend API credits. See [measured evaluation](docs/evaluation.md). The no-key app and HTTP adapter contracts are tested; live model semantic accuracy has not been measured because no authorized real credential was supplied. To evaluate a real provider, follow the documented checklist in the evaluation file.
+**30 offline tests passed locally** in the latest review: independent arithmetic fixtures, quote freshness and exact-quantity protections, CSV validation, purchase frequency, mocked native provider tool-call contracts, actual LangGraph routing and guardrails, and all three Streamlit pages. Demo Mode is tested not to invoke a model.
 
-## Architecture and docs
+[GitHub Actions](https://github.com/anujkr1404/Metric-Detective/actions) runs the offline suite on changes. [Evaluation](docs/evaluation.md) documents reproducible expected values and a real-provider checklist. No real provider credential or search key was used; live semantic accuracy, paid/free quotas and end-to-end network latency have not yet been measured.
 
-- [Architecture, contract and guardrails](docs/architecture.md)
-- [CSV data dictionary](data/data_dictionary.md)
-- [Demo walkthrough](docs/demo_walkthrough.md)
-- [Measured evaluation and live test checklist](docs/evaluation.md)
-- [Deployment guide](docs/deployment.md)
+## Repository structure and documentation
 
 ```text
-app.py                       Analytics & AI Assistant
-pages/                       Data Explorer and Reports
-data/                        Single reproducible CSV and dictionary
+app.py                          Main Analytics & AI Assistant page
+pages/2_Data_Explorer.py         Data tables, validation, catalog
+pages/3_Reports.py               Deterministic and live report export
+data/sample_data.csv            One combined synthetic input file
+data/data_dictionary.md         Schema, columns and validation contract
+data/generate_sample.py          Regenerate the example
 src/metric_detective/
-  ingest.py, db.py            Validation, catalog, session-local DuckDB
-  analytics/                  Deterministic read-only business computations
-  agents/                     Typed plans, findings and evidence; tool allowlist
-  providers/                  Native and compatible model HTTP adapters
-  workflow.py                LangGraph routing and execution budgets
-  reporting.py, ui.py         Export and shared UI
-tests/                       Independent fixtures, contract tests and app smoke tests
-docs/                        Design, evaluation, walkthrough and deployment
+  ingest.py, db.py              Validation, catalog, scope and local DuckDB
+  analytics/                    Sales, stock and procurement calculations
+  agents/                       Typed plans, findings, evidence and tools
+  providers/                    Native and compatible HTTP model adapters
+  workflow.py                   LangGraph routing and bounded execution
+  reporting.py, ui.py           Markdown export and shared visual theme
+tests/                          Independent expectations and offline integration
+docs/                           Design, evaluation, walkthrough, screenshots
+.env.example                    Safe configuration template
+pyproject.toml, uv.lock          Dependencies and reproducible setup
+.github/workflows/              Automated offline CI
 ```
+
+- [Architecture, contracts and guardrails](docs/architecture.md)
+- [CSV data dictionary and illustrative records](data/data_dictionary.md)
+- [Demo walkthrough](docs/demo_walkthrough.md)
+- [Measured evaluation and real-provider checklist](docs/evaluation.md)
+- [Deployment instructions](docs/deployment.md)
 
 ## Limitations
 
-Single-session synthetic demo only. No authentication, customer credit or real inventory writes. Only INR monetary totals are supported. Inventory recommendations rely on verified historical stock, lead time and explicit assumptions; they are not guarantees. Missing costs and incomplete quotes remain unknown. The app never places orders. It does not claim actual vendor adoption, monetary savings or verified LLM accuracy.
+Single-session portfolio demo, not production ERP or automated purchasing. Only INR monetary calculations are supported. Quotes older than 30 days relative to the selected end date are marked for reconfirmation; missing charges, unclear selling prices and incompatible quantities are not guessed. Reports identify their dataset and selection, and earlier live investigations are clearly distinguished. There is no authentication, persistent inventory management, customer credit, real vendor adoption, or continuous background deployment. Real-model testing requires the reviewer's own authorized key.

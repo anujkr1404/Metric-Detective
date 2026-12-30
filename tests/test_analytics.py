@@ -72,3 +72,21 @@ def test_unknown_currency_and_different_quantity_not_comparable():
                      {"record_id":"R3","record_type":"supplier_quote","event_date":"2026-01-01","supplier_name":"B","supplier_quote_unit_price":9,"quote_quantity":20,"shipping_cost":0,"tax_fee":0,"quote_source":"synthetic","quote_date":"2026-01-01"}])
     assert sales_summary(ds,default_scope(ds))["net_revenue"] is None
     assert all(r["best_supplier"] is None for r in compare_quotes(ds,default_scope(ds)))
+
+def test_expired_quote_is_not_preferred(example):
+    from metric_detective.analytics.procurement import purchase_plan
+    from dataclasses import replace
+    scope=replace(default_scope(example),end=date(2026,3,1))
+    row=compare_quotes(example,scope)[0]
+    assert row["best_supplier"] is None
+    assert all(not o["comparable"] and o["quote_age_days"]>30 for o in row["offers"])
+
+def test_purchase_plan_requires_exact_size(example):
+    from metric_detective.analytics.procurement import purchase_plan
+    scope=default_scope(example)
+    stock=[{"product_id":"P001","product_name":"Fictional Paint","region":"Delhi","on_hand":0,"status":"out of stock","order_qty":10,"evidence_ids":[]}]
+    r=purchase_plan(example,scope,stock)[0]
+    assert r["preferred_supplier"]=="A" and r["estimated_landed_cost"]==7900
+    stock[0]["order_qty"]=12
+    r=purchase_plan(example,scope,stock)[0]
+    assert r["preferred_supplier"] is None and r["estimated_landed_cost"] is None

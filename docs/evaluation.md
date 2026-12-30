@@ -4,7 +4,7 @@
 
 Environment: macOS Apple Silicon, CPython 3.12.15, locked dependencies. Command: `uv run pytest`.
 
-**26 passed / 26 tests, 1.90 s** (first passing full suite). These are deterministic and mocked HTTP/model tests, not measured live LLM quality or latency.
+**30 passed / 30 offline tests** (latest local regression run; original 26-test run completed in 1.90 s). These are deterministic and mocked HTTP/model tests, not measured live LLM quality or latency.
 
 | Category | Verification |
 |---|---|
@@ -13,6 +13,8 @@ Environment: macOS Apple Silicon, CPython 3.12.15, locked dependencies. Command:
 | Revenue drop | ₹1,000 → ₹400, -60%, product contribution -₹600 |
 | Dead stock | 12 units × ₹250 = ₹3,000, observed 60 days with zero sales |
 | Reorder | 0.5/day × (7+7) + 2 − 3 = 6 units (MOQ 5) |
+| Purchase frequency | Daily, weekly, monthly, quarterly and annual quantities tested; current selection retained in scope and evidence |
+| Quote integrity | Stale quote excluded from preference, exact order size required for landed-cost estimate |
 | Procurement | ₹790 vs ₹800 landed per unit (exact 10 units); A wins; incomplete currency/quantity does not rank |
 | Integrated sample | 55 valid, no issues; 127 units; net revenue ₹92,160; profit ₹24,780; white paint out-of-stock; primer dead stock |
 | Actual LangGraph with fake model | Simple route: 4 model calls / 1 deterministic tool; complex route including Data Quality: 9 model calls / 4 tools and procurement follows join |

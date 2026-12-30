@@ -7,12 +7,12 @@ import pandas as pd
 import httpx
 from ..analytics.sales import sales_summary, compare_periods, evidence_ids, previous_scope, product_contribution
 from ..analytics.inventory import inventory_status
-from ..analytics.procurement import compare_quotes
+from ..analytics.procurement import compare_quotes,purchase_plan
 from ..db import scope_rows
 from .contracts import Evidence, Finding
 
 AGENT_TOOLS = {"data_quality":["inspect_schema"],"sales":["sales_summary","compare_periods","product_contribution"],
-               "inventory":["stock_status","dead_stock","reorder_plan"],"procurement":["compare_landed_cost","public_search"]}
+               "inventory":["stock_status","dead_stock","reorder_plan"],"procurement":["compare_landed_cost","purchase_plan","public_search"]}
 DEFAULT_TOOLS={"sales":"sales_summary","inventory":"stock_status","procurement":"compare_landed_cost","data_quality":"inspect_schema"}
 
 def json_safe(v):
@@ -53,6 +53,10 @@ def run_tool(ds,scope,tool,settings=None,question="",timeout=15):
         result=compare_quotes(ds,scope);ids=[i for row in result for i in row["evidence_ids"]]
         result=[{k:v for k,v in row.items() if k!="evidence_ids"} for row in result[:20]]
         formula="(quoted unit cost × exact qty + shipping + nonrecoverable fees)/qty; margin vs actual selling price."
+    elif tool=="purchase_plan":
+        result=purchase_plan(ds,scope);ids=[i for row in result for i in row["evidence_ids"]]
+        result=[{k:v for k,v in row.items() if k!="evidence_ids"} for row in result[:50]]
+        formula=f"Combine the {scope.review_days}-day reorder recommendation with a current, uniquely lowest landed-cost exact-quantity quote; otherwise request a fresh quote."
     elif tool=="public_search":
         # Optional, explicit opt-in and explicit query; snippets are untrusted and never treated as verified quotes.
         if not settings or not settings.search or settings.search_provider!="tavily" or not settings.search_key:
