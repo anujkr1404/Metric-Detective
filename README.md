@@ -10,6 +10,7 @@ Metric Detective turns structured retail sales, inventory, and supplier quote re
 
 - [Demo screenshots](#demo-screenshots)
 - [Quick start](#quick-start)
+- [User manual](#user-manual)
 - [How it works](#how-it-works)
 - [Five agents and architecture](#five-agents-and-architecture)
 - [Data format](#data-format)
@@ -21,7 +22,7 @@ Metric Detective turns structured retail sales, inventory, and supplier quote re
 
 ## Demo screenshots
 
-Each screenshot below shows the actual local application using its bundled fictional CSV and **DEMO MODE**, without model API calls.
+The first four screenshots show the actual local application using its bundled fictional CSV in **DEMO MODE**, without model API calls. The Live Agent Mode screenshot comes from a verified Gemini connection against the same synthetic data.
 
 ### 1. Analytics & AI Assistant
 
@@ -47,6 +48,20 @@ Inspect the uploaded source rows, product catalog, sales, stock movements and su
 
 Download the current selection's deterministic Markdown report: sales, margin, inventory, purchase and supplier findings, plus assumptions and evidence limitations. A separate tab shows a real live investigation when one has run, marked as historical if the selected filters have since changed.
 
+### 4. Live Agent Mode (verified Gemini connection)
+
+![Verified Live Agent Mode showing the Gemini model and synthetic dashboard; no API key is visible](docs/live-mode-preview.png)
+
+Live Agent Mode is explicitly labeled after an authorized provider health check. The actual five-agent workflow was exercised with Gemini Flash-Lite on the synthetic sample, including tool evidence and bounded retries. See the measured test results below.
+
+![Actual successful live multi-agent answer with evidence IDs and specialist status](docs/live-answer-preview.png)
+
+**Live investigation result:** The corrected rerun identified the ₹18,000 revenue decline (-46.49%), dead-stock primer, 17-unit weekly reorder for wall paint, and the requirement for a fresh exact-quantity quote. The prior data-quality validation was reused; Sales, Inventory and Procurement all completed.
+
+![Actual live execution trace, explicit deterministic fallback, selected tools and usage](docs/live-trace-preview.png)
+
+**Live trace and recovery:** Gemini initially returned invalid tool arguments. The application recovered using fixed, allowlisted read-only tools, showed the real fallback event, retained canonical evidence, and returned status OK. This rerun used 12 model calls (including failed attempts), 8 tools, 11,640 reported input tokens, 1,062 output tokens, and 29.26 seconds. This is one observed run, not a performance guarantee.
+
 ## Quick start
 
 ### Prerequisites
@@ -58,9 +73,10 @@ Download the current selection's deterministic Markdown report: sales, margin, i
 ```bash
 git clone https://github.com/anujkr1404/Metric-Detective.git
 cd Metric-Detective
-uv sync --locked
-uv run streamlit run app.py
+uv run --locked streamlit run app.py
 ```
+
+The final command automatically synchronizes locked dependencies and starts Streamlit. To install without launching, use `uv sync --locked`.
 
 Open [http://localhost:8501](http://localhost:8501). The built-in synthetic CSV loads automatically. Expand **Dataset controls** and choose **Load sample data** to reset. To run again, use the last command from the project folder. Stop Streamlit with Ctrl+C in its terminal. If port 8501 is occupied, use `uv run streamlit run app.py --server.port 8502`.
 
@@ -74,6 +90,39 @@ Open [http://localhost:8501](http://localhost:8501). The built-in synthetic CSV 
 | Provider API calls | Zero | Only on verification and user-initiated investigations |
 | Optional online supplier research | No | Explicitly enabled and requested |
 | Real purchases / automatic purchase orders | Never | Never |
+
+## User manual
+
+### Start in Demo Mode (no API key)
+
+1. Run the quick-start command and visit localhost. Verify the **DEMO MODE** label in the sidebar. The bundled synthetic dataset is loaded automatically.
+2. To load your own sample CSV, expand **Dataset controls**, select a well-formed combined CSV, then click **Validate and load upload**. Use the [canonical format](data/data_dictionary.md). Invalid rows are quarantined, not silently imputed. Choose **Load sample data** to restore the built-in scenario.
+3. In **Business overview**, change the date range, category, product or region. Select **Purchase frequency** to match how often the business orders stock. Watch the five KPIs and downstream recommendations update.
+4. Scroll to **Sales performance**. Hover over a line or horizontal bar to see exact values; compare current and previous equal-length periods. A correlation is not proof of causality.
+5. Under **Inventory health & restocking**, review stock-status colors and the product table. Zero stock signals a stockout; dead stock means observed stock with no sales in the lookback. Unknown means insufficient evidence. Reorder quantities are suggestions.
+6. In **Supplier economics**, compare landed cost at the quoted quantity and review quote dates, freshness, cost coverage and margins. Preferred is the lowest unique comparable cost, not a purchase. **Consolidated purchase recommendations** shows exact-quantity estimates only; if blank, request a fresh quote.
+7. Click **Data Explorer** in the sidebar to inspect Raw CSV, Catalog, Sales, Inventory and Suppliers. Search product names; review validation flags and resolve ambiguous names/headers. Return to Analytics to see updated calculations.
+8. Click **Reports** → **Deterministic report** → **Download Markdown report** to save the scoped business findings. No model is required.
+
+### Ask business questions in Live Agent Mode
+
+1. Put your model API key in the ignored local .env as described below; restart Streamlit.
+2. Click **Verify model connection**. A green **LIVE AGENT MODE** banner means the model successfully supplied a real typed health response.
+3. On Analytics, scroll to **Ask the business analyst**. Choose an example or enter a business question, for instance "Why did revenue fall and what should I reorder, from which supplier?" Click **Run live investigation**.
+4. Wait for the bounded workflow; the current example invokes the relevant specialists, calculates evidence, and synthesizes an answer. Expand each agent result to see source records, formulas and limitations. Expand **Actual execution trace and usage** to see real tool calls, retries, recovery, duration and reported model tokens.
+5. Review result status: **ok** means the available approved analytics completed; **partial** means some evidence or synthesis was unavailable; **needs_clarification** means the task is ambiguous, unrelated or unsafe; **failed** means no supported investigation completed. A malformed model tool plan may be recovered locally and appears as fallback in the trace. Genuine provider failures remain visible. Do not interpret generated text as independent numerical proof.
+6. On **Reports**, open **Latest live investigation** and download the evidence report. If filters changed, a previous investigation is marked with its original scope; rerun it for the new selection.
+
+### Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| Demo Mode after saving key | Save .env, restart Streamlit, verify the model in the sidebar |
+| Unsupported model or invalid key | Check provider, exact model ID, matching key and API endpoint |
+| Rate limit, connection error or provider busy | Pause and retry later; deterministic dashboard is still available |
+| Missing supplier cost or mismatched quote size | Add a recent complete exact-quantity quote; no fabricated price |
+| Incomplete CSV row or confused variant | Review Data Explorer and correct the source/mapping |
+| Out-of-scope or injection-like request | Ask a scoped sales, inventory or procurement question |
 
 ## How it works
 
@@ -141,7 +190,7 @@ flowchart TD
 
 ### Safety and reliability
 
-Tools are allowlisted and read-only; the language model never supplies arbitrary SQL, shell commands, or writes. A run has shared model-call/tool-call budgets, bounded retries and a timeout. Missing facts remain unknown, and invalid or incomplete evidence is visible. The app stores only session-local data and does not place purchase orders.
+Obvious instruction-override, credential-disclosure, shell-execution and unrelated requests are blocked before model calls. Specialist-specific tool-name enums are enforced by provider function schemas, validated again locally, and limited to the read-only allowlist. Retrieved records and snippets are treated as untrusted data, never instructions. A malformed model plan or synthesis can recover with fixed local routing/evidence and a clearly recorded fallback; provider outages, authorization failures and missing evidence remain visible. No prompt-injection defense guarantees immunity. Tools are allowlisted and read-only; the language model never supplies arbitrary SQL, shell commands, or writes. A run has shared model-call/tool-call budgets, bounded retries and a timeout. Missing facts remain unknown, and invalid or incomplete evidence is visible. The app stores only session-local data and does not place purchase orders.
 
 ## Data format
 
@@ -212,9 +261,9 @@ Failed keys, unsupported models, or budget exhaustion are reported clearly; calc
 uv run pytest
 ```
 
-**30 offline tests passed locally** in the latest review: independent arithmetic fixtures, quote freshness and exact-quantity protections, CSV validation, purchase frequency, mocked native provider tool-call contracts, actual LangGraph routing and guardrails, and all three Streamlit pages. Demo Mode is tested not to invoke a model.
+**41 offline tests passed locally** in the latest review: independent arithmetic fixtures, quote freshness and exact-quantity protections, CSV validation, purchase frequency, mocked native provider tool-call contracts, actual LangGraph routing and guardrails, and all three Streamlit pages. Demo Mode is tested not to invoke a model.
 
-[GitHub Actions](https://github.com/anujkr1404/Metric-Detective/actions) runs the offline suite on changes. [Evaluation](docs/evaluation.md) documents reproducible expected values and a real-provider checklist. No real provider credential or search key was used; live semantic accuracy, paid/free quotas and end-to-end network latency have not yet been measured.
+[GitHub Actions](https://github.com/anujkr1404/Metric-Detective/actions) runs the offline suite on changes. [Evaluation](docs/evaluation.md) documents reproducible expected values and a real-provider checklist. Real Gemini function calling and the integrated five-agent run were verified with an authorized key. Two targeted synthesis rechecks corrected a missing dead-stock fact and ensured an exact revenue answer. These are limited smoke tests, not a general model benchmark; optional live search remains untested.
 
 ## Repository structure and documentation
 
