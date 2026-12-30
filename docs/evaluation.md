@@ -1,0 +1,35 @@
+# Evaluation
+
+## Offline results (2026-12-30)
+
+Environment: macOS Apple Silicon, CPython 3.12.15, locked dependencies. Command: `uv run pytest`.
+
+**26 passed / 26 tests, 1.90 s** (first passing full suite). These are deterministic and mocked HTTP/model tests, not measured live LLM quality or latency.
+
+| Category | Verification |
+|---|---|
+| Ingestion | Valid combined example, conflicting/identical duplicate IDs, variants and aliases, bad quantities, unmatched/excess returns, size/header limits |
+| Independent arithmetic | Four net units, ₹4,800 revenue, ₹3,200 COGS, ₹1,600 profit, 33.33% margin; stock 10; no double discount |
+| Revenue drop | ₹1,000 → ₹400, -60%, product contribution -₹600 |
+| Dead stock | 12 units × ₹250 = ₹3,000, observed 60 days with zero sales |
+| Reorder | 0.5/day × (7+7) + 2 − 3 = 6 units (MOQ 5) |
+| Procurement | ₹790 vs ₹800 landed per unit (exact 10 units); A wins; incomplete currency/quantity does not rank |
+| Integrated sample | 55 valid, no issues; 127 units; net revenue ₹92,160; profit ₹24,780; white paint out-of-stock; primer dead stock |
+| Actual LangGraph with fake model | Simple route: 4 model calls / 1 deterministic tool; complex route including Data Quality: 9 model calls / 4 tools and procurement follows join |
+| Safety | No-key rejection, auth failure, budget and repeated tool guard |
+| Provider adapters | Gemini, Claude and OpenAI-compatible native tool argument wire contracts via HTTP mock |
+| Streamlit | Three real entrypoint scripts run via AppTest in Demo Mode; external model invocation explicitly fails the test |
+
+These test metrics are not real provider-call performance. No real provider credential or search API was used. No numeric model correctness percentage, p95 network latency or free model guarantee is claimed.
+
+## Real-provider test checklist (user-supplied key)
+
+1. Record provider, exact model ID, date, SDK/lock version, and explicit budget/consent. Verify model connection by genuine health tool call. Never commit credentials.
+2. Run a held-out set: simple revenue/quantity question, period-drop investigation, stockout/reorder, exact-variant supplier comparison, missing price/cost, ambiguous product, out-of-scope request. Compare each against deterministic expected facts and source IDs.
+3. Mark route correctness, tool correctness, numeric correctness, claim support, appropriate abstention, no hallucinated evidence, and successful export. Record passed/total separately from mock tests. Capture call/token counts and elapsed time from actual trace; repeat enough times before summarizing median/p95.
+4. Test invalid credential and quota handling using a controlled mock or explicitly authorized provider test. No auto fallback or uncontrolled retries. Log only sanitized error code.
+5. Report model/endpoint limitations honestly. No claim of production readiness, external quotes or real vendor impact.
+
+## Cost
+
+No hosting required. Demo Mode executes zero model/search calls. Live mode incurs the provider's usage charges if applicable; free tier availability changes. Estimate actual token usage from trace (provider input/output) × your price per million tokens. For illustration only, at $0.10/$0.50 per million, 15k input and 5k output tokens cost $0.004 before taxes/search; this is not current provider pricing or a guarantee.

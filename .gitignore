@@ -1,0 +1,16 @@
+.venv/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.DS_Store
+*.duckdb
+*.duckdb.wal
+*.log
+build/
+dist/
+*.egg-info/

@@ -1,0 +1,100 @@
+"""Streamlit dashboard and live AI assistant."""
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+from metric_detective.ui import page,set_dataset,SAMPLE,filters,df,safe_display
+from metric_detective.analytics.sales import sales_summary,compare_periods,trend,product_contribution
+from metric_detective.analytics.inventory import inventory_status
+from metric_detective.analytics.procurement import compare_quotes
+from metric_detective.reporting import money
+from metric_detective.providers.client import ModelClient,ProviderError
+from metric_detective.workflow import investigate
+
+ds,cfg,verified=page("Analytics & AI Assistant","📊")
+st.title("Analytics & AI Assistant")
+st.caption("Understand sales, stock and supplier economics. Investigate the evidence behind every metric.")
+left,right=st.columns([1,2])
+with left:
+    if st.button("Load sample data",type="primary"):
+        set_dataset(SAMPLE.read_bytes(),"Synthetic sample");st.rerun()
+with right:
+    upload=st.file_uploader("Upload a combined CSV",type=["csv"],help="Use the documented canonical record format. For this demo, use synthetic data only.")
+    if upload and st.button("Validate and load upload"):
+        try:set_dataset(upload.getvalue(),"Uploaded CSV");st.rerun()
+        except ValueError as e:st.error(str(e))
+st.caption(f"{ds.source} · dataset {ds.version} · {len(ds.rows)} valid rows / {len(ds.raw)} raw · {len(ds.issues)} quality flags")
+scope=filters(ds)
+s=sales_summary(ds,scope);prev=compare_periods(ds,scope);stock=inventory_status(ds,scope);quotes=compare_quotes(ds,scope)
+cols=st.columns(5)
+for c,label,value in zip(cols,["Net sales","Gross profit","Gross margin","Net units sold","Out-of-stock products"],
+                          [money(s["net_revenue"]),money(s["gross_profit"]),("—" if s["gross_margin_pct"] is None else f"{s['gross_margin_pct']:.1f}%"),f"{s['net_units']:g}",sum(r["status"]=="out of stock" for r in stock)]):
+    c.metric(label,value)
+if s["price_coverage"]<s["record_count"] or s["cost_coverage"]<s["record_count"]:
+    st.warning(f"Monetary coverage: prices {s['price_coverage']}/{s['record_count']}, costs {s['cost_coverage']}/{s['record_count']}. Unknown totals are not imputed.")
+if prev["change"] is not None:
+    st.caption(f"Equal-length previous period: {money(prev['previous']['net_revenue'])} → {money(s['net_revenue'])}; change {money(prev['change'])} ({prev['change_pct']}%).")
+else:
+    st.caption("Previous-period comparison unavailable: missing observed time or monetary coverage.")
+l,r=st.columns(2)
+with l:
+    st.subheader("Sales over time")
+    ts=trend(ds,scope)
+    if not ts.empty:
+        st.plotly_chart(px.line(ts,x="date",y="revenue",markers=True,labels={"revenue":"Net sales (INR)"}),width="stretch")
+    else: st.info("No sales in this selection.")
+with r:
+    st.subheader("Revenue by product")
+    contrib=product_contribution(ds,scope)
+    if not contrib.empty:
+        st.plotly_chart(px.bar(contrib,x="product_id",y="revenue",color="product_name",hover_data=["region","gross_profit"],labels={"revenue":"Net sales (INR)"}),width="stretch")
+    else:st.info("No product contributions.")
+st.subheader("Inventory health and reorder plan")
+st.caption("60-day observed stock history · lead time from comparable quotes · 7-day review · 2-unit safety stock when demand exists. Recommendations are conditional.")
+inv=df(stock)
+if not inv.empty:
+    c1,c2=st.columns([1,2])
+    with c1:st.plotly_chart(px.bar(inv,x="product_id",y="on_hand",color="status",hover_data=["product_name","days_cover"]),width="stretch")
+    with c2:st.dataframe(inv[["product_id","product_name","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch")
+else:st.info("No stock history for this selection.")
+st.subheader("Supplier economics")
+flat=[{"product_id":r["product_id"],"region":r["region"],"quantity":r["quote_quantity"],"supplier":o["supplier"],"landed_unit_cost":o["landed_unit_cost"],"projected_margin_pct":o["projected_margin_pct"],"preferred":o["supplier"]==r["best_supplier"],"source":o["source"]} for r in quotes for o in r["offers"]]
+if flat:st.dataframe(df(flat),hide_index=True,width="stretch")
+else:st.info("No comparable supplier quote data.")
+st.divider()
+st.header("Ask the business analyst")
+if not verified:
+    st.warning("Live AI is disabled. Configure a model and API key in .env, restart Streamlit, then verify the model connection in the sidebar. No agent execution is simulated.")
+    st.code("cp .env.example .env\n# Edit provider, model, matching API key and endpoint if required\nuv run streamlit run app.py",language="bash")
+else:
+    prompts=["Why did revenue fall and what should I reorder, from which supplier?","How much revenue did we make?","Which products are dead stock?","Which supplier improves gross margin?"]
+    choice=st.selectbox("Try an example question",[""]+prompts)
+    question=st.text_area("Your question",value=choice,max_chars=1500)
+    if st.button("Run live investigation",type="primary",disabled=not question.strip()):
+        try:
+            with st.spinner("Executing bounded agent graph…"):
+                report=investigate(ds,scope,question,cfg,ModelClient(cfg),quality_required=st.session_state.get("validated_agent_version")!=ds.version)
+            if report["dataset_version"]==st.session_state.dataset.version:
+                st.session_state.investigation=report
+                if any(r["agent"]=="data_quality" and r["status"] in ("ok","partial") and r["evidence"] for r in report["results"]):
+                    st.session_state.validated_agent_version=ds.version
+                if any(e["status"] in {"authentication","configuration"} for e in report["trace"]):
+                    st.session_state.pop("verified_signature",None)
+                    st.session_state.provider_error="Live provider unavailable. Deterministic analytics remain available."
+                    st.rerun()
+        except (ProviderError,ValueError) as e:st.error(str(e))
+report=st.session_state.get("investigation")
+if report and report["dataset_version"]==ds.version:
+    st.subheader("Latest live investigation")
+    st.caption(f"Status: {report['status']} · dataset {report['dataset_version']} · scope {report['scope']}")
+    safe_display(report["answer"])
+    for res in report["results"]:
+        with st.expander(f"{res['agent'].replace('_',' ').title()} · {res['status']}"):
+            safe_display(res["explanation"])
+            for e in res["evidence"]:
+                st.caption(f"{e['id']} | {e['tool']} | {e['row_count']} source rows")
+                st.json(e["actual"],expanded=False)
+                st.caption("Source IDs: "+", ".join(e["record_ids"]))
+            for lim in res["limitations"]:st.warning(lim)
+    with st.expander("Actual execution trace and usage"):
+        st.dataframe(df(report["trace"]),hide_index=True,width="stretch")
+        st.json(report["usage"])

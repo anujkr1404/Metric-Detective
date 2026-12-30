@@ -1,0 +1,14 @@
+from streamlit.testing.v1 import AppTest
+import pytest
+from pathlib import Path
+
+@pytest.mark.parametrize("file",["app.py","pages/2_Data_Explorer.py","pages/3_Reports.py"])
+def test_demo_pages_without_key(file,monkeypatch):
+    for k in ("GOOGLE_API_KEY","ANTHROPIC_API_KEY","OPENAI_COMPATIBLE_API_KEY"):
+        monkeypatch.delenv(k,raising=False)
+    # Fail test if live model ever gets called in demo mode.
+    def fail(*a,**kw):raise AssertionError("External model called in Demo Mode")
+    monkeypatch.setattr("metric_detective.providers.client.ModelClient.invoke",fail)
+    at=AppTest.from_file(Path(__file__).resolve().parents[1] / file,default_timeout=25).run()
+    assert not at.exception
+    assert any("DEMO MODE" in msg.value for msg in at.info)
