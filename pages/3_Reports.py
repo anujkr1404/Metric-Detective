@@ -1,9 +1,8 @@
 import streamlit as st
-from metric_detective.ui import page,current_scope,safe_display
+from metric_detective.ui import page,current_scope,safe_display,section
 from metric_detective.reporting import deterministic_report,live_report
-ds,cfg,verified=page("Reports","📝")
-st.title("Reports")
-st.caption("Export the current session's evidence and recommendations. No report triggers purchases.")
+ds,cfg,verified=page("Reports","📝","Export the current session’s evidence and recommendations. No report triggers purchases.")
+section("01","Evidence and recommendations","Download a reproducible business report or review the latest live investigation.")
 scope=current_scope(ds)
 report=st.session_state.get("investigation")
 default=deterministic_report(ds,scope)

@@ -5,6 +5,10 @@ An evidence-grounded Streamlit application for investigating the sales, profitab
 
 > **Portfolio demonstration:** The bundled data, retailer, products and supplier quotes are fictional. No real purchase, account, customer, stock write or continuous deployment is performed.
 
+## Dashboard preview
+
+![Metric Detective dashboard in Demo Mode with synthetic data](docs/dashboard-preview.png)
+
 ## Quick start (no API key or hosting required)
 
 Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Git.
@@ -16,7 +20,7 @@ uv sync --locked
 uv run streamlit run app.py
 ```
 
-Visit [http://localhost:8501](http://localhost:8501). The app loads the bundled synthetic CSV automatically; use **Load sample data** to reset. It starts in **DEMO MODE** without credentials. All dashboard figures, reports and recommendations are computed locally. The AI question box is gated and no agent trace is invented.
+Visit [http://localhost:8501](http://localhost:8501). The app loads the bundled synthetic CSV automatically; expand **Dataset controls** and use **Load sample data** to reset. It starts in **DEMO MODE** without credentials. All dashboard figures, reports and recommendations are computed locally. The AI question box is gated and no agent trace is invented.
 
 ### Unlock Live Agent Mode (optional)
 

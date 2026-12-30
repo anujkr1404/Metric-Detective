@@ -1,12 +1,12 @@
 import streamlit as st
-from metric_detective.ui import page,set_dataset,df
+from metric_detective.ui import page,set_dataset,df,section
 from metric_detective.ingest import COLUMNS
-ds,cfg,verified=page("Data Explorer","🔎")
-st.title("Data Explorer")
-st.caption("Inspect the source records, normalized analytical tables and validation coverage.")
+ds,cfg,verified=page("Data Explorer","🔎","Inspect the source records, normalized analytical tables, and validation coverage.")
+section("01","Data health","Review record counts and validation status at a glance.")
 cols=st.columns(4)
 for c,k,v in zip(cols,["Raw rows","Validated","Errors","Duplicates"],[len(ds.raw),len(ds.rows),sum(i.severity=="error" for i in ds.issues),ds.duplicate_count]):
     c.metric(k,v)
+section("02","Explore the dataset","Search products and inspect each normalized data table.")
 tab1,tab2,tab3,tab4,tab5=st.tabs(["Raw CSV","Catalog","Sales","Inventory","Suppliers"])
 with tab1:st.dataframe(ds.raw,hide_index=True,width="stretch")
 with tab2:
@@ -17,7 +17,7 @@ with tab2:
 with tab3:st.dataframe(ds.table({"sale","return"}),hide_index=True,width="stretch")
 with tab4:st.dataframe(ds.table({"inventory_snapshot","stock_receipt","sale","return"}),hide_index=True,width="stretch")
 with tab5:st.dataframe(ds.table({"supplier_quote"}),hide_index=True,width="stretch")
-st.subheader("Schema mapping")
+section("03","Schema mapping","Review and resolve column mappings.")
 st.dataframe(df([{"source_header":k,"mapped_field":v,"recognized":v in COLUMNS} for k,v in ds.mapping.items()]),hide_index=True,width="stretch")
 with st.expander("Correct unrecognized header aliases (session-local)"):
     unknown=[k for k,v in ds.mapping.items() if v not in COLUMNS]
@@ -29,7 +29,7 @@ with st.expander("Correct unrecognized header aliases (session-local)"):
                 mapping=st.session_state.mapping_override|{k:v for k,v in choices.items() if v!="Ignore"}
                 set_dataset(st.session_state.dataset_bytes,ds.source,mapping,st.session_state.product_overrides);st.rerun()
             except ValueError as e:st.error(str(e))
-st.subheader("Data quality flags")
+section("04","Validation & corrections","See issues and resolve ambiguous product identities.")
 if not ds.issues:st.success("No validation issues.")
 else:
     st.dataframe(ds.issues_frame,hide_index=True,width="stretch")

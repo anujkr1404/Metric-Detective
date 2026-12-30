@@ -2,7 +2,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from metric_detective.ui import page,set_dataset,SAMPLE,filters,df,safe_display
+from metric_detective.ui import page,set_dataset,SAMPLE,filters,df,safe_display,section,chart,PALETTE,STATUS_COLORS
 from metric_detective.analytics.sales import sales_summary,compare_periods,trend,product_contribution
 from metric_detective.analytics.inventory import inventory_status
 from metric_detective.analytics.procurement import compare_quotes
@@ -10,19 +10,20 @@ from metric_detective.reporting import money
 from metric_detective.providers.client import ModelClient,ProviderError
 from metric_detective.workflow import investigate
 
-ds,cfg,verified=page("Analytics & AI Assistant","📊")
-st.title("Analytics & AI Assistant")
-st.caption("Understand sales, stock and supplier economics. Investigate the evidence behind every metric.")
-left,right=st.columns([1,2])
-with left:
-    if st.button("Load sample data",type="primary"):
-        set_dataset(SAMPLE.read_bytes(),"Synthetic sample");st.rerun()
-with right:
-    upload=st.file_uploader("Upload a combined CSV",type=["csv"],help="Use the documented canonical record format. For this demo, use synthetic data only.")
-    if upload and st.button("Validate and load upload"):
-        try:set_dataset(upload.getvalue(),"Uploaded CSV");st.rerun()
-        except ValueError as e:st.error(str(e))
-st.caption(f"{ds.source} · dataset {ds.version} · {len(ds.rows)} valid rows / {len(ds.raw)} raw · {len(ds.issues)} quality flags")
+ds,cfg,verified=page("Analytics & AI Assistant","📊","Your evidence-first workspace for sales, inventory, and smarter buying decisions.")
+with st.expander("Dataset controls • load or replace CSV",expanded=False):
+    left,right=st.columns([1,2])
+    with left:
+        st.caption("Start with a realistic, synthetic retail scenario.")
+        if st.button("Load sample data",type="primary"):
+            set_dataset(SAMPLE.read_bytes(),"Synthetic sample");st.rerun()
+    with right:
+        upload=st.file_uploader("Upload a combined CSV",type=["csv"],help="Use the documented canonical record format. For this demo, use synthetic data only.")
+        if upload and st.button("Validate and load upload"):
+            try:set_dataset(upload.getvalue(),"Uploaded CSV");st.rerun()
+            except ValueError as e:st.error(str(e))
+st.caption(f"📁 {ds.source}  ·  {len(ds.rows)} validated / {len(ds.raw)} raw records  ·  {len(ds.issues)} quality flags  ·  dataset {ds.version}")
+section("01","Business overview","Filter the dataset and track the five essential business metrics.")
 scope=filters(ds)
 s=sales_summary(ds,scope);prev=compare_periods(ds,scope);stock=inventory_status(ds,scope);quotes=compare_quotes(ds,scope)
 cols=st.columns(5)
@@ -35,33 +36,43 @@ if prev["change"] is not None:
     st.caption(f"Equal-length previous period: {money(prev['previous']['net_revenue'])} → {money(s['net_revenue'])}; change {money(prev['change'])} ({prev['change_pct']}%).")
 else:
     st.caption("Previous-period comparison unavailable: missing observed time or monetary coverage.")
+section("02","Sales performance","See the trends and product contributions driving revenue.")
 l,r=st.columns(2)
-with l:
+with l, st.container(border=True):
     st.subheader("Sales over time")
     ts=trend(ds,scope)
     if not ts.empty:
-        st.plotly_chart(px.line(ts,x="date",y="revenue",markers=True,labels={"revenue":"Net sales (INR)"}),width="stretch")
+        fig=px.line(ts,x="date",y="revenue",markers=True,labels={"revenue":"Net sales (INR)","date":"Date"},color_discrete_sequence=[PALETTE[0]])
+        fig.update_traces(line=dict(width=3),marker=dict(size=7),fill="tozeroy",fillcolor="rgba(37,99,235,.09)")
+        st.plotly_chart(chart(fig),width="stretch")
     else: st.info("No sales in this selection.")
-with r:
+with r, st.container(border=True):
     st.subheader("Revenue by product")
     contrib=product_contribution(ds,scope)
     if not contrib.empty:
-        st.plotly_chart(px.bar(contrib,x="product_id",y="revenue",color="product_name",hover_data=["region","gross_profit"],labels={"revenue":"Net sales (INR)"}),width="stretch")
+        fig=px.bar(contrib,x="revenue",y="product_name",color="product_name",hover_data=["region","gross_profit","product_id"],orientation="h",color_discrete_sequence=PALETTE,labels={"revenue":"Net sales (INR)","product_name":"Product"})
+        fig.update_layout(showlegend=False)
+        st.plotly_chart(chart(fig),width="stretch")
     else:st.info("No product contributions.")
-st.subheader("Inventory health and reorder plan")
+section("03","Inventory health & restocking","Know what needs replenishment and what is sitting unsold.")
 st.caption("60-day observed stock history · lead time from comparable quotes · 7-day review · 2-unit safety stock when demand exists. Recommendations are conditional.")
 inv=df(stock)
 if not inv.empty:
     c1,c2=st.columns([1,2])
-    with c1:st.plotly_chart(px.bar(inv,x="product_id",y="on_hand",color="status",hover_data=["product_name","days_cover"]),width="stretch")
-    with c2:st.dataframe(inv[["product_id","product_name","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch")
+    with c1, st.container(border=True):
+        fig=px.bar(inv,x="product_id",y="on_hand",color="status",hover_data=["product_name","days_cover"],color_discrete_map=STATUS_COLORS,color_discrete_sequence=PALETTE,labels={"on_hand":"Stock on hand","product_id":"Product"})
+        st.plotly_chart(chart(fig,350),width="stretch")
+    with c2, st.container(border=True):
+        st.caption("Inventory recommendations by item")
+        st.dataframe(inv[["product_id","product_name","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch")
 else:st.info("No stock history for this selection.")
-st.subheader("Supplier economics")
+section("04","Supplier economics","Compare like-for-like quotes by landed unit cost and projected margin.")
 flat=[{"product_id":r["product_id"],"region":r["region"],"quantity":r["quote_quantity"],"supplier":o["supplier"],"landed_unit_cost":o["landed_unit_cost"],"projected_margin_pct":o["projected_margin_pct"],"preferred":o["supplier"]==r["best_supplier"],"source":o["source"]} for r in quotes for o in r["offers"]]
-if flat:st.dataframe(df(flat),hide_index=True,width="stretch")
+if flat:
+    with st.container(border=True):
+        st.dataframe(df(flat),hide_index=True,width="stretch",column_config={"preferred":st.column_config.CheckboxColumn("Preferred"),"landed_unit_cost":st.column_config.NumberColumn("Landed unit cost",format="₹%.2f"),"projected_margin_pct":st.column_config.NumberColumn("Projected margin (%)",format="%.1f%%")})
 else:st.info("No comparable supplier quote data.")
-st.divider()
-st.header("Ask the business analyst")
+section("05","Ask the business analyst","Investigate the numbers using the five-agent workflow when a model is connected.")
 if not verified:
     st.warning("Live AI is disabled. Configure a model and API key in .env, restart Streamlit, then verify the model connection in the sidebar. No agent execution is simulated.")
     st.code("cp .env.example .env\n# Edit provider, model, matching API key and endpoint if required\nuv run streamlit run app.py",language="bash")
