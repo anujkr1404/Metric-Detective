@@ -62,6 +62,18 @@ Live Agent Mode is explicitly labeled after an authorized provider health check.
 
 **Live trace and recovery:** Gemini initially returned invalid tool arguments. The application recovered using fixed, allowlisted read-only tools, showed the real fallback event, retained canonical evidence, and returned status OK. This rerun used 12 model calls (including failed attempts), 8 tools, 11,640 reported input tokens, 1,062 output tokens, and 29.26 seconds. This is one observed run, not a performance guarantee.
 
+### 5. Data Explorer in Live Agent Mode
+
+![Data Explorer with verified Gemini connection, 55 validated synthetic raw records, and no errors or duplicates](docs/live-data-explorer-preview.png)
+
+The Data Explorer remains deliberately deterministic in both modes. The same source records, column mappings, catalog, and data-quality results are available to verify the agents' evidence. The green banner confirms the live provider connection, but opening this page does not trigger an LLM call or modify the data.
+
+### 6. Reports in Live Agent Mode
+
+![Reports with a completed live Gemini investigation, successful status, scope, and Download live report](docs/live-reports-preview.png)
+
+After an actual investigation, select **Latest live investigation** under Reports. This screenshot shows the generated synthesis, its original and effective scope, citations and limitations, and the enabled **Download live report** button. The export includes the underlying verified evidence and usage trace as well. The deterministic report remains available in the separate tab. Merely opening Reports does not initiate another model call.
+
 ## Quick start
 
 ### Prerequisites
