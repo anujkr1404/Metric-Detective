@@ -1,8 +1,11 @@
 # Metric Detective
 
-**Autonomous Business Analyst · Agentic AI · Multi-Agent Systems · Generative AI**
+**Generative AI & Multi-Agent Agentic AI | Autonomous Business Analyst**
 
 Metric Detective turns structured retail sales, inventory, and supplier quote records into explainable business decisions. Unlike a general chatbot, it runs deterministic Python/DuckDB calculations, retrieves relevant source records, and optionally coordinates five specialized AI agents through LangGraph to explain the results.
+
+- **Generative AI:** generates evidence-grounded business answers, explanations and downloadable investigation reports using configurable LLM providers.
+- **Multi-agent Agentic AI:** a LangGraph orchestrator dynamically routes questions to specialist agents, coordinates tool calls, validates evidence and synthesizes recommendations with bounded retries and guardrails.
 
 > **Portfolio demo:** All bundled records are synthetic. No credentials, external retailer data, automatic purchasing, or public always-on service are required. The app is runnable locally with or without a model API key.
 
