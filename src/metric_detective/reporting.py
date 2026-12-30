@@ -11,6 +11,7 @@ def deterministic_report(ds,scope):
     s=sales_summary(ds,scope);p=compare_periods(ds,scope);stock=inventory_status(ds,scope);quotes=compare_quotes(ds,scope)
     lines=["# Metric Detective — Business report","",f"Dataset: {ds.source} | Version: {ds.version}",
            f"Scope: {scope.start} to {scope.end}; category {scope.category or 'all'}; product {scope.product_id or 'all'}; region {scope.region or 'all'}",
+           f"Purchase frequency: every {scope.review_days} days; recommendations are conditional.",
            "","**DETERMINISTIC ANALYTICS — no model-generated findings.**","",
            "## Sales and margin",f"- Net units: {s['net_units']:g}",f"- Net revenue: {money(s['net_revenue'])}",
            f"- Gross profit: {money(s['gross_profit'])}",

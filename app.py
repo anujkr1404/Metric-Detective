@@ -73,7 +73,10 @@ with r, st.container(border=True):
         if grouped["revenue"].isna().any():st.caption("Products with incomplete price coverage are excluded from this chart.")
     else:st.info("No product contributions.")
 section("03","Inventory health & restocking","Know what needs replenishment and what is sitting unsold.")
-st.caption("60-day observed stock history · lead time from comparable quotes · 7-day review · 2-unit safety stock when demand exists. Recommendations are conditional.")
+st.caption(f"60-day observed stock history · supplier lead time · {scope.review_days}-day purchase cycle · 2-unit safety stock when demand exists.")
+st.info("Suggested order = expected sales during delivery time and your purchase cycle + safety buffer − current stock, rounded up and adjusted for supplier minimums. Recommendations are estimates, not orders.")
+if scope.review_days>60:
+    st.warning("Your purchase cycle is longer than the 60-day sales history window. Treat the estimate as illustrative and review seasonal demand before buying.")
 inv=df(stock)
 if not inv.empty:
     c1,c2=st.columns([1,2])
@@ -94,6 +97,7 @@ if not inv.empty:
         st.dataframe(inv[["product_id","product_name","region","on_hand","status","daily_velocity","days_cover","order_qty","inventory_cost"]],hide_index=True,width="stretch",column_config={"product_id":"ID","product_name":"Product","region":"Region","on_hand":"In stock","status":"Status","daily_velocity":st.column_config.NumberColumn("Daily sales rate",format="%.2f"),"days_cover":st.column_config.NumberColumn("Days of stock",format="%.1f"),"order_qty":"Suggested order","inventory_cost":st.column_config.NumberColumn("Value in stock",format="₹%.2f")})
 else:st.info("No stock history for this selection.")
 section("04","Supplier economics","Compare like-for-like quotes by landed unit cost and projected margin.")
+st.caption("Preferred means the uniquely lowest landed unit cost for the same product, region and quoted quantity. Reorder quantities may differ; request a fresh quote before buying.")
 flat=[{"product_id":r["product_id"],"region":r["region"],"quantity":r["quote_quantity"],"supplier":o["supplier"],"landed_unit_cost":o["landed_unit_cost"],"projected_margin_pct":o["projected_margin_pct"],"preferred":o["supplier"]==r["best_supplier"],"source":o["source"]} for r in quotes for o in r["offers"]]
 if flat:
     with st.container(border=True):

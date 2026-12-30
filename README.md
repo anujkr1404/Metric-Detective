@@ -24,6 +24,8 @@ uv run streamlit run app.py
 
 Visit [http://localhost:8501](http://localhost:8501). The app loads the bundled synthetic CSV automatically; expand **Dataset controls** and use **Load sample data** to reset. It starts in **DEMO MODE** without credentials. All dashboard figures, reports and recommendations are computed locally. The AI question box is gated and no agent trace is invented.
 
+Choose **Purchase frequency** (daily through annually) on Analytics to calculate reorder quantities for your purchasing cycle. The report and live Inventory Agent use the same setting. Longer cycles extrapolate short historical demand and are clearly flagged.
+
 ### Unlock Live Agent Mode (optional)
 
 ```bash
@@ -48,7 +50,7 @@ Optional public supplier research: set ENABLE_LIVE_SEARCH=true, SEARCH_PROVIDER=
 
 | Page | Functionality |
 |---|---|
-| Analytics & AI Assistant | Sample/upload, date/category/product/region filters, revenue trend, product contributions, stock health, reorder and supplier comparison, question box, real agent trace |
+| Analytics & AI Assistant | Sample/upload, date/category/product/region filters, purchase-frequency selector, revenue trend, product contributions, stock health, reorder and supplier comparison, question box, real agent trace |
 | Data Explorer | Raw and normalized tables, searchable product catalog, canonical header mapping, ambiguity resolution, validation warnings and references |
 | Reports | Deterministic and live evidence reports; downloadable Markdown |
 

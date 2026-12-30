@@ -46,6 +46,16 @@ def test_reorder_known_rule():
          "quote_quantity":10,"shipping_cost":0,"tax_fee":0,"minimum_order_qty":5,"lead_time_days":7,"quote_source":"synthetic","quote_date":"2026-01-20"}])
     r=inventory_status(ds,Scope(date(2026,1,1),date(2026,1,20)),lookback=20)[0]
     assert r["daily_velocity"]==.5 and r["on_hand"]==3 and r["order_qty"]==6
+    from metric_detective.agents.tools import run_tool
+    from metric_detective.reporting import deterministic_report
+    for cycle, expected in [(1,5),(7,6),(30,18),(90,48),(365,185)]:
+        selected=Scope(date(2026,1,1),date(2026,1,20),review_days=cycle)
+        result=inventory_status(ds,selected,lookback=20)[0]
+        assert result["review_days"]==cycle and result["order_qty"]==expected
+        if cycle>20: assert any("longer-horizon" in msg for msg in result["limitations"])
+        ev=run_tool(ds,selected,"reorder_plan")
+        assert ev.scope["review_days"]==cycle and f"{cycle}-day purchase cycle" in ev.formula
+        assert f"Purchase frequency: every {cycle} days" in deterministic_report(ds,selected)
 
 def test_sample_expected():
     ds=parse_csv(Path("data/sample_data.csv").read_bytes())

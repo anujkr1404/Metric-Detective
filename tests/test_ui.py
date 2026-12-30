@@ -12,3 +12,11 @@ def test_demo_pages_without_key(file,monkeypatch):
     at=AppTest.from_file(Path(__file__).resolve().parents[1] / file,default_timeout=25).run()
     assert not at.exception
     assert any("DEMO MODE" in msg.value for msg in at.info)
+
+def test_purchase_frequency_updates_scope():
+    at=AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py",default_timeout=25).run()
+    selector=next(w for w in at.selectbox if w.label=="Purchase frequency")
+    selector.set_value("Quarterly").run()
+    assert not at.exception
+    assert at.session_state["active_scope"].review_days==90
+    assert any("longer than the 60-day" in w.value for w in at.warning)

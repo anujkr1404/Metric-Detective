@@ -44,7 +44,8 @@ def _stock_timeline(rows,first,last):
             trail[day]=(stock, available, sold, last_cost)
     return trail,last_cost,evidence,contradictions
 
-def inventory_status(ds,scope,lookback=60,review_days=7,safety_stock=2):
+def inventory_status(ds,scope,lookback=60,review_days=None,safety_stock=2):
+    review_days=scope.review_days if review_days is None else review_days
     if not 1<=lookback<=365: raise ValueError("lookback must be 1..365")
     if not 1<=review_days<=365 or safety_stock<0: raise ValueError("Invalid review period/safety stock.")
     source=scope_rows(ds,scope,include_dates=False)
@@ -93,5 +94,7 @@ def inventory_status(ds,scope,lookback=60,review_days=7,safety_stock=2):
                          (["Some days lack verified stock availability."] if unknown else [])+
                          (["Reorder needs lead time and at least 7 observed in-stock days."] if qty is None else [])+
                          (["Inbound/reserved stock is not supplied; on-hand used as inventory position."] if qty is not None else [])+
-                         (["MOQ not disclosed; quantity is conditional."] if qty and moq is None else [])})
+                         (["MOQ not disclosed; quantity is conditional."] if qty and moq is None else [])+
+                         (["Purchase cycle exceeds the 60-day demand window; longer-horizon recommendations are illustrative and do not model seasonality."] if review_days>lookback else [])+
+                         (["Suggested quantity differs from quoted quantity; obtain a new supplier quote before purchasing."] if qty and selected and qty!=selected["quote_quantity"] else [])})
     return result

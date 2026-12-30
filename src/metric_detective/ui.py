@@ -7,6 +7,7 @@ from streamlit.errors import StreamlitPageNotFoundError
 from .config import load_settings
 from .ingest import parse_csv
 from .db import Scope,default_scope
+PURCHASE_CYCLES={"Daily":1,"Weekly":7,"Every two weeks":14,"Monthly":30,"Quarterly":90,"Half-yearly":180,"Annually":365}
 from .providers.client import ModelClient,ProviderError
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -116,7 +117,16 @@ def filters(ds):
     with cols[3]: region=st.selectbox("Region",[""]+regions,format_func=lambda v:v or "All regions",key="region")
     if not isinstance(d,(list,tuple)) or len(d)!=2:
         st.warning("Select a start and end date.");st.stop()
-    scope=Scope(d[0],d[1],cat,pid,region)
+    old_review=st.session_state.get("purchase_review_days",7)
+    cycle_options=list(PURCHASE_CYCLES)
+    current_label=next((k for k,v in PURCHASE_CYCLES.items() if v==old_review),"Weekly")
+    purchase_cycle=st.selectbox("Purchase frequency",cycle_options,index=cycle_options.index(current_label),help="How often do you place purchase orders? Longer cycles require more stock to cover the time until the next purchase.")
+    review=PURCHASE_CYCLES[purchase_cycle]
+    if review!=old_review:
+        st.session_state.pop("investigation",None)
+    st.session_state.purchase_review_days=review
+    scope=Scope(d[0],d[1],cat,pid,region,review)
+
     st.session_state.active_scope=scope
     return scope
 

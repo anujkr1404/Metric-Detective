@@ -13,6 +13,10 @@ class Scope:
     category: str = ""
     product_id: str = ""
     region: str = ""
+    review_days: int = 7
+    def __post_init__(self):
+        if not isinstance(self.review_days,int) or not 1 <= self.review_days <= 365:
+            raise ValueError("Purchase cycle must be 1–365 days.")
     def json(self):
         return {k:(v.isoformat() if isinstance(v,date) else v) for k,v in asdict(self).items()}
 

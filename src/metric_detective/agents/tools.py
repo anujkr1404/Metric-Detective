@@ -48,7 +48,7 @@ def run_tool(ds,scope,tool,settings=None,question="",timeout=15):
         if tool=="reorder_plan": result=[r for r in result if r["order_qty"] is None or r["order_qty"]>0]
         ids=[i for row in result for i in row["evidence_ids"]]
         result=[{k:v for k,v in row.items() if k!="evidence_ids"} for row in result[:50]]
-        formula="Snapshot + strictly subsequent movements; 60d in-stock velocity; demand × (lead+review) + safety − on-hand, MOQ."
+        formula=f"Snapshot + strictly subsequent movements; 60d in-stock velocity; demand × (lead + {scope.review_days}-day purchase cycle) + safety − on-hand, MOQ."
     elif tool=="compare_landed_cost":
         result=compare_quotes(ds,scope);ids=[i for row in result for i in row["evidence_ids"]]
         result=[{k:v for k,v in row.items() if k!="evidence_ids"} for row in result[:20]]
